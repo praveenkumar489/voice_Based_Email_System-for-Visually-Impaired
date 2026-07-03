@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Connecting Gmail - Voice Email</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #4285F4;
+               height: 100vh; display:flex; justify-content:center; align-items:center; margin:0; }
+        .card { background:#fff; padding:40px 50px; border-radius:24px;
+                box-shadow:0 10px 25px rgba(0,0,0,0.2); text-align:center; width:520px; }
+        h1 { margin:0 0 12px; font-size:24px; }
+        p  { margin:8px 0; color:#555; line-height:1.6; font-size:15px; }
+        .step { background:#e8f0fe; border-radius:12px; padding:14px 18px;
+                margin:10px 0; text-align:left; font-size:14px; color:#202124; }
+        .step strong { color:#1a73e8; }
+        #status { margin-top:18px; font-size:16px; color:#1a73e8; font-weight:600;
+                  min-height:24px; }
+        .spinner { display:inline-block; width:20px; height:20px;
+                   border:3px solid #e0e0e0; border-top-color:#1a73e8;
+                   border-radius:50%; animation:spin .8s linear infinite;
+                   vertical-align:middle; margin-right:8px; }
+        @keyframes spin { to { transform:rotate(360deg); } }
+        .countdown { font-size:48px; color:#1a73e8; font-weight:700; margin:12px 0; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>🔗 Connecting Your Gmail</h1>
+    <p>Hello <strong>{{ username }}</strong>! Listen carefully to the voice instructions.</p>
+
+    <div class="step">
+        <strong>Step 1:</strong> Google's sign-in page will open automatically.
+    </div>
+    <div class="step">
+        <strong>Step 2:</strong> If your Gmail is shown, use <strong>Tab key</strong> to navigate and <strong>Enter</strong> to select it.
+    </div>
+    <div class="step">
+        <strong>Step 3:</strong> If your Gmail is NOT on this device, press <strong>Tab</strong> until you hear "Use another account", then press <strong>Enter</strong>.
+    </div>
+    <div class="step">
+        <strong>Step 4:</strong> Type your full Gmail address, press <strong>Tab</strong>, type your password, press <strong>Enter</strong>.
+    </div>
+    <div class="step">
+        <strong>Step 5:</strong> Press <strong>Tab</strong> until you hear "Allow" or "Continue", then press <strong>Enter</strong>.
+    </div>
+
+    <div id="status">⏳ Press any key or wait... voice instructions will start.</div>
+    <div id="countdown" class="countdown" style="display:none;"></div>
+
+    <br>
+    <a href="/logout" style="color:#d93025; font-size:13px; display:inline-block;"
+       tabindex="-1">Cancel & Logout</a>
+</div>
+
+<script>
+const authorizeUrl = "{{ authorize_url | safe }}";
+let redirected = false;
+
+function speak(text) {
+    return new Promise(resolve => {
+        if (!('speechSynthesis' in window)) { console.log("TTS:", text); resolve(); return; }
+        window.speechSynthesis.cancel();
+        setTimeout(() => {
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = "en-US";
+            u.rate = 0.85;
+            const estimatedMs = Math.max(4000, text.length * 95);
+            let done = false;
+            const finish = () => { if (!done) { done = true; resolve(); } };
+            const safetyTimer = setTimeout(finish, estimatedMs);
+            u.onend = () => { clearTimeout(safetyTimer); finish(); };
+            u.onerror = () => { clearTimeout(safetyTimer); finish(); };
+            window.speechSynthesis.speak(u);
+            const keepAlive = setInterval(() => {
+                if (done) { clearInterval(keepAlive); return; }
+                if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            }, 200);
+        }, 150);
+    });
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function doRedirect() {
+    if (redirected) return;
+    redirected = true;
+    window.location.href = authorizeUrl;
+}
+
+async function showCountdownAndRedirect() {
+    const status = document.getElementById("status");
+    const cdEl = document.getElementById("countdown");
+    cdEl.style.display = "block";
+
+    status.innerHTML = '<span class="spinner"></span> Redirecting to Google...';
+    await speak("Redirecting to Google in 3, 2, 1.");
+
+    for (let i = 3; i >= 1; i--) {
+        cdEl.textContent = i;
+        await delay(1000);
+    }
+    cdEl.textContent = "🚀";
+    doRedirect();
+}
+
+async function guideAndRedirect() {
+    const status = document.getElementById("status");
+
+    // Unlock TTS
+    if ('speechSynthesis' in window) {
+        const unlock = new SpeechSynthesisUtterance("");
+        unlock.volume = 0;
+        window.speechSynthesis.speak(unlock);
+        window.speechSynthesis.getVoices();
+    }
+    await delay(400);
+
+    // ---- PART 1: Explain what will happen ----
+    status.textContent = "🔊 Speaking instructions... please listen carefully.";
+    await speak(
+        "Hello {{ username }}. I will now guide you to connect your Gmail account. " +
+        "Please listen carefully to all the instructions before the Google page opens."
+    );
+    await delay(500);
+
+    // ---- PART 2: Detailed keyboard instructions for blind users ----
+    await speak(
+        "After I finish speaking, Google's sign-in page will open automatically. " +
+        "On that page, Google may show accounts already signed in on this device."
+    );
+    await delay(400);
+
+    await speak(
+        "Important: If your Gmail account is already shown on the page, " +
+        "press the Tab key on your keyboard to move between the account options, " +
+        "and press Enter to select your account."
+    );
+    await delay(400);
+
+    await speak(
+        "If your Gmail account is not on this device, here is what to do. " +
+        "Press the Tab key several times until you reach the option called Use another account. " +
+        "Then press Enter. " +
+        "A text box will appear. Type your full Gmail address, for example, yourname at gmail dot com. " +
+        "Then press Enter or Tab to move to the next step. " +
+        "Google will then ask for your password. Type your Gmail password and press Enter."
+    );
+    await delay(400);
+
+    await speak(
+        "After signing in, Google will ask you to allow the Voice Email app to access your Gmail. " +
+        "Press the Tab key until you reach the Allow or Continue button, then press Enter. " +
+        "You will be automatically brought back to your inbox."
+    );
+    await delay(400);
+
+    await speak("Let me repeat the key steps quickly.");
+    await delay(300);
+
+    await speak(
+        "Step 1: Tab key to navigate. Enter key to select. " +
+        "Step 2: If your account is not listed, Tab to Use another account, press Enter. " +
+        "Step 3: Type your Gmail address, press Enter. Type your password, press Enter. " +
+        "Step 4: Tab to the Allow button, press Enter. " +
+        "That's it! Now opening Google's sign-in page."
+    );
+    await delay(500);
+
+    // ---- PART 3: Countdown and redirect ----
+    await showCountdownAndRedirect();
+}
+
+// ---- Auto-start: try immediately, also listen for any key press ----
+let started = false;
+function triggerStart() {
+    if (started) return;
+    started = true;
+    guideAndRedirect();
+}
+
+window.addEventListener('load', () => {
+    // Listen for any keypress (blind users can press Space, Enter, or any key)
+    document.addEventListener("keydown", triggerStart, { once: true });
+    document.addEventListener("click", triggerStart, { once: true });
+
+    // Auto-start after 1 second (user already interacted on the previous page)
+    setTimeout(() => {
+        triggerStart();
+    }, 1000);
+});
+
+// Safety: if nothing happens after 30 seconds, force redirect
+setTimeout(() => {
+    if (!redirected) {
+        console.log("Safety timeout: forcing redirect to Google");
+        doRedirect();
+    }
+}, 30000);
+</script>
+</body>
+</html>

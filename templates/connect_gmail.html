@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connect Gmail - Voice Email System</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: #5e60ce;
+            min-height: 100vh; 
+            display:flex; 
+            justify-content:center; 
+            align-items:center; 
+            margin:0; 
+            padding:16px; 
+        }
+        .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+        .card { 
+            background:#fff; 
+            padding:32px 28px; 
+            border-radius:24px;
+            box-shadow:0 10px 25px rgba(0,0,0,0.2); 
+            text-align:center; 
+            width:520px; 
+            max-width:100%; 
+        }
+        h1 { margin:0 0 8px; font-size:28px; color: #333; }
+        p  { margin:8px 0 14px; color:#555; line-height:1.8; }
+        
+        button.btn, a.btn { 
+            display:block; 
+            margin-top:12px; 
+            padding:16px; 
+            width:100%;
+            border-radius:999px; 
+            font-weight:600; 
+            font-size:16px;
+            border:2px solid transparent;
+            cursor:pointer; 
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+        button.btn:hover { opacity: 0.9; transform: scale(1.02); }
+        button.btn:focus { outline: 3px solid #ffeb3b; outline-offset: 2px; }
+        
+        .google { background:#4285F4; color:#fff; }
+        .google:hover { background:#3367D6; }
+        .google:focus { box-shadow: 0 0 0 4px rgba(66, 133, 244, 0.3); }
+        
+        .logout { background:#e53935; color:#fff; font-size:13px; margin-top:20px; padding:12px; }
+        .logout:hover { background:#c62828; }
+        
+        .user-badge { 
+            display:inline-block; 
+            background:#e8f0fe; 
+            color:#1a73e8;
+            padding:8px 16px; 
+            border-radius:20px; 
+            font-weight:600;
+            margin-bottom:16px;
+            font-size: 14px;
+        }
+        .known { 
+            background:#f6f9ff; 
+            border:2px solid #dbe7ff; 
+            color:#24447a; 
+            padding:12px 14px;
+            border-radius:12px; 
+            margin:10px 0 14px; 
+            font-size:14px;
+        }
+        
+        .form-group {
+            margin: 16px 0;
+            text-align: left;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+        
+        input[type="email"] { 
+            width:100%; 
+            padding:14px; 
+            margin:0;
+            border:2px solid #e0e0e0; 
+            border-radius:8px;
+            font-size:16px;
+        }
+        input[type="email"]:hover { border-color: #2196f3; }
+        input[type="email"]:focus { 
+            outline:none; 
+            border-color:#2196f3; 
+            box-shadow:0 0 0 3px #e3f2fd;
+        }
+        
+        .message { 
+            min-height: 20px;
+            margin: 12px 0;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .error { 
+            background: #ffebee;
+            color:#d32f2f; 
+            border-left: 4px solid #d32f2f;
+        }
+        .success { 
+            background: #e8f5e9;
+            color:#388e3c;
+            border-left: 4px solid #388e3c;
+        }
+        
+        /* Security Banner */
+        .security-banner {
+            background: #fff3e0;
+            border-left: 4px solid #ff9800;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 18px;
+            text-align: left;
+            font-size: 13px;
+            color: #e65100;
+            line-height: 1.8;
+        }
+        .security-banner strong {
+            display: block;
+            margin-bottom: 8px;
+            color: #d84315;
+            font-size: 14px;
+        }
+        .security-banner ul {
+            margin: 8px 0;
+            padding-left: 20px;
+        }
+        .security-banner li {
+            margin: 6px 0;
+        }
+        
+        .skip-link {
+            position: absolute;
+            top: -40px;
+            left: 0;
+            background: #000;
+            color: white;
+            padding: 8px;
+            text-decoration: none;
+            z-index: 100;
+        }
+        .skip-link:focus { top: 0; }
+    </style>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<div class="card" role="main">
+    <h1>Connect Your Gmail Account</h1>
+    <div class="user-badge" aria-live="polite">👤 Logged in as: {{ username }}</div>
+    
+    <!-- Security Banner with ARIA -->
+    <div class="security-banner" role="region" aria-label="Security information">
+        <strong>🔐 Your password is completely safe:</strong>
+        <ul>
+            <li>This app will NEVER ask for your Gmail password</li>
+            <li>You enter your password only with Google (on Google's secure page)</li>
+            <li>This is the most secure way to connect email apps</li>
+        </ul>
+    </div>
+    
+    <p role="region" aria-label="Instructions">
+        Enter your Gmail address below. You'll then be securely redirected to Google to sign in. 
+        <br><strong>Wait for the page to load, then click "Continue" when Google asks.</strong>
+    </p>
+
+    {% if known_gmail %}
+    <div class="known" role="region" aria-label="Saved Gmail">
+        ✓ Previously used Gmail: <strong>{{ known_gmail }}</strong>
+    </div>
+    <button class="btn google" id="knownBtn" onclick="connectKnownGmail()">
+        Connect as {{ known_gmail }}
+    </button>
+    {% endif %}
+
+    <div class="form-group">
+        <label for="gmailInput">Gmail address:</label>
+        <input 
+            type="email" 
+            id="gmailInput" 
+            placeholder="example@gmail.com" 
+            value="{{ known_gmail or '' }}"
+            aria-label="Gmail address input"
+            aria-describedby="email-help"
+            autocomplete="email"
+        />
+        <p id="email-help" style="font-size: 12px; color: #666; margin-top: 4px;">
+            Enter your full Gmail address (e.g., yourname@gmail.com)
+        </p>
+    </div>
+    
+    <div id="message" class="message" role="status" aria-live="polite" aria-atomic="true"></div>
+    
+    <button class="btn google" id="connectBtn" onclick="connectGmail()">
+        Connect Gmail
+    </button>
+    
+    <a href="/logout" class="btn logout" role="button">
+        ← Logout & Return to Login
+    </a>
+</div>
+
+<script>
+// Announce to screen readers
+function announce(message) {
+    const msgEl = document.getElementById("message");
+    msgEl.textContent = message;
+    msgEl.setAttribute('role', 'status');
+}
+
+function connectKnownGmail() {
+    const gmail = "{{ known_gmail }}";
+    if (gmail) {
+        announce("Preparing to connect Gmail...");
+        connectWithEmail(gmail);
+    }
+}
+
+function connectGmail() {
+    const gmail = document.getElementById("gmailInput").value.trim().toLowerCase();
+    connectWithEmail(gmail);
+}
+
+async function connectWithEmail(gmail) {
+    const msgEl = document.getElementById("message");
+    
+    // Validate email format
+    if (!gmail) {
+        msgEl.innerHTML = '<span class="error">❌ Please enter a Gmail address.</span>';
+        msgEl.className = "message error";
+        announce("Please enter a Gmail address");
+        return;
+    }
+
+    if (!gmail.includes("@") || !gmail.includes(".")) {
+        msgEl.innerHTML = '<span class="error">❌ Invalid email format. Must have @ and a domain.</span>';
+        msgEl.className = "message error";
+        announce("Invalid email format");
+        return;
+    }
+
+    msgEl.innerHTML = '<span class="success">⏳ Connecting to Google...</span>';
+    msgEl.className = "message success";
+    announce("Connecting to Google");
+
+    // Send to backend to set Gmail and get OAuth URL
+    try {
+        const resp = await fetch("/api/set_gmail_hint", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ gmail })
+        });
+
+        const data = await resp.json();
+        
+        if (!resp.ok || !data.success) {
+            const error = data.error || "Could not continue";
+            msgEl.innerHTML = '<span class="error">❌ Error: ' + error + '</span>';
+            msgEl.className = "message error";
+            announce("Error: " + error);
+            return;
+        }
+
+        // Redirect to OAuth
+        announce("Redirecting to Google sign-in. Please wait for the page to load.");
+        setTimeout(() => {
+            window.location.href = data.redirect;
+        }, 500);
+    } catch (err) {
+        msgEl.innerHTML = '<span class="error">❌ Connection error. Please try again.</span>';
+        msgEl.className = "message error";
+        announce("Connection error. Please try again.");
+    }
+}
+
+// Keyboard support
+document.getElementById("gmailInput").addEventListener("keypress", (e) => {
+    if (e.key === "Enter") {
+        e.preventDefault();
+        connectGmail();
+        document.getElementById("connectBtn").focus();
+    }
+});
+
+// Auto-focus on known Gmail button if it exists
+window.addEventListener('load', () => {
+    const knownBtn = document.getElementById("knownBtn");
+    if (knownBtn) {
+        // Announce for screen readers
+        announce("Gmail address found. Click button to connect or enter different address below.");
+    } else {
+        // Focus on email input for new users
+        document.getElementById("gmailInput").focus();
+        announce("Enter your Gmail address and click Connect Gmail button.");
+    }
+});
+</script>
+</body>
+</html>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #5e60ce;
+               min-height: 100vh; display:flex; justify-content:center; align-items:center; margin:0; padding:16px; }
+        .card { background:#fff; padding:32px 28px; border-radius:24px;
+                box-shadow:0 10px 25px rgba(0,0,0,0.2); text-align:center; width:520px; max-width:100%; }
+        h1 { margin:0 0 8px; font-size:24px; }
+        p  { margin:8px 0 14px; color:#555; line-height:1.5; }
+        button.btn { display:block; margin-top:12px; padding:14px; width:100%;
+                     border-radius:999px; font-weight:600; font-size:16px;
+                     border:none; cursor:pointer; transition:opacity .2s; }
+        .btn:hover { opacity: 0.9; }
+        .google { background:#4285F4; color:#fff; }
+        .google:hover { background:#3367D6; }
+        .logout { background:#e53935; color:#fff; font-size:13px; margin-top:12px; padding:10px; }
+        .user-badge { display:inline-block; background:#e8f0fe; color:#1a73e8;
+                      padding:6px 16px; border-radius:20px; font-weight:600;
+                      margin-bottom:16px; }
+        .known { background:#f6f9ff; border:1px solid #dbe7ff; color:#24447a; padding:10px 14px;
+                 border-radius:12px; margin:10px 0 14px; font-size:14px; }
+        input[type="email"] { width:100%; padding:12px; margin:12px 0;
+                              border:2px solid #e0e0e0; border-radius:8px;
+                              font-size:16px; }
+        input[type="email"]:focus { outline:none; border-color:#2196f3; box-shadow:0 0 0 3px #e3f2fd; }
+        .error { color:#d32f2f; font-size:14px; margin:8px 0; }
+        .success { color:#388e3c; font-size:14px; margin:8px 0; }
+        
+        /* Security Banner */
+        .security-banner {
+            background: #fff3e0;
+            border-left: 4px solid #ff9800;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 18px;
+            text-align: left;
+            font-size: 13px;
+            color: #e65100;
+            line-height: 1.6;
+        }
+        .security-banner strong {
+            display: block;
+            margin-bottom: 8px;
+            color: #d84315;
+        }
+        .security-banner ul {
+            margin: 8px 0;
+            padding-left: 20px;
+        }
+        .security-banner li {
+            margin: 4px 0;
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>Connect Your Gmail</h1>
+    <div class="user-badge">👤 {{ username }}</div>
+    
+    <!-- Security Banner -->
+    <div class="security-banner">
+        <strong>🔐 Your password is completely safe:</strong>
+        <ul>
+            <li>This app will NEVER ask for your Gmail password</li>
+            <li>You enter your password only with Google (on Google's secure page)</li>
+            <li>This is the most secure way to connect email apps</li>
+        </ul>
+    </div>
+    
+    <p>Enter your Gmail address below, then you'll be redirected to Google's secure login page.</p>
+
+    {% if known_gmail %}
+    <div class="known">✓ Known Gmail: <strong>{{ known_gmail }}</strong></div>
+    <button class="btn google" onclick="connectKnownGmail()">Connect {{ known_gmail }}</button>
+    {% endif %}
+
+    <input type="email" id="gmailInput" placeholder="yourname@gmail.com" 
+           value="{{ known_gmail or '' }}" />
+    
+    <div id="message"></div>
+    
+    <button class="btn google" onclick="connectGmail()">Connect Gmail</button>
+    <a href="/logout" class="btn logout">← Logout</a>
+</div>
+
+<script>
+function connectKnownGmail() {
+    const gmail = "{{ known_gmail }}";
+    if (gmail) {
+        connectWithEmail(gmail);
+    }
+}
+
+function connectGmail() {
+    const gmail = document.getElementById("gmailInput").value.trim().toLowerCase();
+    connectWithEmail(gmail);
+}
+
+async function connectWithEmail(gmail) {
+    const msgEl = document.getElementById("message");
+    
+    // Validate email format
+    if (!gmail) {
+        msgEl.innerHTML = '<div class="error">Please enter a Gmail address.</div>';
+        return;
+    }
+
+    if (!gmail.includes("@") || !gmail.includes(".")) {
+        msgEl.innerHTML = '<div class="error">Please enter a valid email address (must have @ and a domain).</div>';
+        return;
+    }
+
+    msgEl.innerHTML = '<div class="success">Redirecting to Google sign-in...</div>';
+
+    // Send to backend to set Gmail and get OAuth URL
+    try {
+        const resp = await fetch("/api/set_gmail_hint", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ gmail })
+        });
+
+        const data = await resp.json();
+        
+        if (!resp.ok || !data.success) {
+            msgEl.innerHTML = '<div class="error">Error: ' + (data.error || "Could not continue") + '</div>';
+            return;
+        }
+
+        // Redirect to OAuth
+        window.location.href = data.redirect;
+    } catch (err) {
+        msgEl.innerHTML = '<div class="error">Connection error. Please try again.</div>';
+    }
+}
+
+// Allow Enter key to submit
+document.getElementById("gmailInput").addEventListener("keypress", (e) => {
+    if (e.key === "Enter") connectGmail();
+});
+</script>
+</body>
+</html>

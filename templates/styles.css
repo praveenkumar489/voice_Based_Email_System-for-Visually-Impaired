@@ -1,0 +1,147 @@
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: #f6f8fc;
+}
+
+/* Top Bar */
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px;
+    background-color: white;
+    border-bottom: 1px solid #ddd;
+}
+
+.menu {
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.logo {
+    font-size: 20px;
+    font-weight: bold;
+    margin-left: 10px;
+}
+
+.search-bar input {
+    width: 400px;
+    padding: 8px;
+    border-radius: 20px;
+    border: 1px solid #ccc;
+}
+
+.right-top span {
+    margin-left: 15px;
+    cursor: pointer;
+}
+
+.profile {
+    background-color: #1a73e8;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 50%;
+}
+
+/* Layout */
+.main-container {
+    display: flex;
+}
+
+/* Sidebar */
+.sidebar {
+    width: 220px;
+    background-color: white;
+    padding: 15px;
+    border-right: 1px solid #ddd;
+}
+
+.compose-btn {
+    width: 100%;
+    padding: 10px;
+    background-color: #c2e7ff;
+    border: none;
+    border-radius: 20px;
+    margin-bottom: 20px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.sidebar ul {
+    list-style: none;
+    padding: 0;
+}
+
+.sidebar li {
+    padding: 10px;
+    cursor: pointer;
+}
+
+.sidebar .active {
+    background-color: #e8f0fe;
+    border-radius: 20px;
+}
+
+/* Content Area */
+.content {
+    flex: 1;
+    padding: 20px;
+}
+
+.tabs {
+    display: flex;
+    gap: 30px;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 10px;
+}
+
+.tabs span {
+    cursor: pointer;
+    padding: 5px;
+}
+
+.active-tab {
+    border-bottom: 3px solid #1a73e8;
+    font-weight: bold;
+}
+
+/* Email List */
+.email-list {
+    margin-top: 20px;
+}
+
+.email-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px;
+    background-color: white;
+    border-bottom: 1px solid #eee;
+    cursor: pointer;
+}
+
+.email-row:hover {
+    background-color: #f1f3f4;
+}
+
+.sender {
+    font-weight: bold;
+    width: 20%;
+}
+
+.subject {
+    width: 60%;
+}
+
+.time {
+    width: 10%;
+    text-align: right;
+}
+
+/* Footer */
+.voice-status {
+    text-align: center;
+    padding: 10px;
+    background-color: #e8f0fe;
+    font-weight: bold;
+}

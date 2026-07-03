@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Voice Email - Register</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #2e7d32;
+               height: 100vh; display:flex; justify-content:center; align-items:center; margin:0; }
+        .card { background:#fff; padding:40px 50px; border-radius:24px;
+                box-shadow:0 10px 25px rgba(0,0,0,0.2); text-align:center; width:440px; }
+        h1 { margin:0 0 10px; }
+        p  { margin:5px 0 20px; color:#555; }
+        button.btn { display:block; width:100%; margin-top:16px; padding:14px;
+                     border-radius:999px; font-weight:600; font-size:16px;
+                     border:none; cursor:pointer; transition:opacity .2s; }
+        button.btn:disabled { opacity:.5; cursor:not-allowed; }
+        .voice   { background:#2e7d32; color:#fff; }
+        .voice:hover:not(:disabled) { background:#1b5e20; }
+        .login-link { margin-top:16px; }
+        .login-link a { color: #1e88e5; text-decoration: none; font-weight: 600; }
+        .login-link a:hover { text-decoration: underline; }
+        #status  { margin-top:18px; min-height:22px; font-size:14px; color:#333;
+                   font-weight:600; }
+        #heard   { margin-top:8px;  font-size:13px; color:#888; min-height:18px; }
+        .mic-pulse { animation: pulse 1s infinite; }
+        @keyframes pulse {
+            0%   { box-shadow: 0 0 0 0 rgba(46,125,50,.5); }
+            70%  { box-shadow: 0 0 0 14px rgba(46,125,50,0); }
+            100% { box-shadow: 0 0 0 0 rgba(46,125,50,0); }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>📝 Voice Email Register</h1>
+    <p>Create a new account using your voice.<br>
+       You'll choose a username and a numeric password.</p>
+
+    <button id="startBtn" class="btn voice" onclick="startVoiceRegister()">
+        🎙️ Start Voice Registration
+    </button>
+
+    <div id="status">👆 Click the button or press any key to start registration</div>
+    <div id="heard"></div>
+
+    <div class="login-link">
+        Already have an account? <a href="/">Login here</a>
+    </div>
+
+    <p style="font-size:12px;color:#999;margin-top:14px;">
+        Tip: Use <b>Chrome</b> or <b>Edge</b> for best voice recognition.
+    </p>
+</div>
+
+<script>
+// ===================== CONFIG =====================
+const WORD_TO_DIGIT = {
+    "zero":"0","oh":"0","o":"0",
+    "one":"1","won":"1","want":"1","wan":"1",
+    "two":"2","too":"2","to":"2","tu":"2",
+    "three":"3","tree":"3","free":"3",
+    "four":"4","for":"4","fore":"4",
+    "five":"5","fife":"5",
+    "six":"6","sicks":"6",
+    "seven":"7",
+    "eight":"8","ate":"8","ait":"8",
+    "nine":"9","nein":"9",
+    "ten":"10","eleven":"11","twelve":"12",
+    "thirteen":"13","fourteen":"14","fifteen":"15",
+    "sixteen":"16","seventeen":"17","eighteen":"18",
+    "nineteen":"19","twenty":"20"
+};
+
+// ===================== HELPERS =====================
+const statusEl = document.getElementById("status");
+const heardEl  = document.getElementById("heard");
+const startBtn = document.getElementById("startBtn");
+
+function setStatus(msg) { statusEl.textContent = msg; }
+function setHeard(msg)  { heardEl.textContent  = msg; }
+
+let ttsUnlocked = false;
+
+function speak(text) {
+    return new Promise(resolve => {
+        if (!('speechSynthesis' in window)) { console.log("TTS:", text); resolve(); return; }
+        window.speechSynthesis.cancel();
+        setTimeout(() => {
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang  = "en-US";
+            u.rate  = 0.95;
+            const estimatedMs = Math.max(3000, text.length * 90);
+            let done = false;
+            const finish = () => { if (!done) { done = true; resolve(); } };
+            const safetyTimer = setTimeout(() => { console.warn("TTS timeout"); finish(); }, estimatedMs);
+            u.onend = () => { clearTimeout(safetyTimer); finish(); };
+            u.onerror = () => { clearTimeout(safetyTimer); finish(); };
+            window.speechSynthesis.speak(u);
+            const keepAlive = setInterval(() => {
+                if (done) { clearInterval(keepAlive); return; }
+                if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            }, 200);
+        }, 150);
+    });
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+/** Play a beep sound to signal when listening starts */
+function playListeningBeep() {
+    try {
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        // Short beep: 800Hz for 150ms
+        oscillator.frequency.value = 800;
+        oscillator.type = 'sine';
+        
+        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+        
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.15);
+        
+        console.log("[beep] Listening signal played");
+    } catch (e) {
+        console.log("[beep] Could not play beep:", e.message);
+    }
+}
+
+function listen(lang = "en-US", options = {}) {
+    return new Promise((resolve) => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { alert("Speech Recognition not supported. Use Chrome or Edge."); resolve(null); return; }
+        const rec = new SR();
+        rec.lang = lang; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 5;
+        let finalText = null, lastInterim = "", settled = false, hasResult = false;
+
+        rec.onresult = (e) => {
+            let interim = "";
+            for (let i = e.resultIndex; i < e.results.length; i++) {
+                const t = e.results[i][0].transcript;
+                if (e.results[i].isFinal) { finalText = t; hasResult = true; console.log("[listen] Final result:", t); }
+                else interim += t;
+            }
+            if (interim) { lastInterim = interim; setHeard("Hearing: " + interim); }
+            if (finalText) setHeard("Heard: " + finalText);
+        };
+        rec.onend = () => {
+            startBtn.classList.remove("mic-pulse");
+            if (!settled) { 
+                settled = true; 
+                let result = finalText;
+                if (!result && lastInterim) {
+                    const interimText = lastInterim.trim();
+                    if (interimText.length >= 2) {
+                        console.log("[listen] Using interim as fallback:", interimText);
+                        result = interimText;
+                    }
+                }
+                console.log("[listen] Final result resolved:", result || "(no speech detected)");
+                resolve(result || null); 
+            }
+        };
+        rec.onerror = (e) => {
+            console.warn("[listen] SpeechRecognition error:", e.error);
+            startBtn.classList.remove("mic-pulse");
+            if (!settled) { settled = true; console.log("[listen] Error occurred, returning final text:", finalText || "(none)"); resolve(finalText || null); }
+        };
+        setTimeout(() => { console.log("[listen] Safety timeout reached"); try { rec.stop(); } catch(e){} }, 15000);
+        startBtn.classList.add("mic-pulse");
+        console.log("[listen] Starting speech recognition...");
+        rec.start();
+    });
+}
+
+function extractDigits(text) {
+    if (!text) return "";
+    text = text.toLowerCase().trim();
+    const rawMatch = text.match(/\d+/g);
+    if (rawMatch) return rawMatch.join("");
+    const words = text.split(/\s+/);
+    let digits = "";
+    for (const w of words) {
+        const clean = w.replace(/[.,!?;:]/g, "");
+        if (WORD_TO_DIGIT[clean] !== undefined) digits += WORD_TO_DIGIT[clean];
+        else if (/^\d+$/.test(clean)) digits += clean;
+    }
+    return digits;
+}
+
+// ===================== MAIN REGISTRATION FLOW =====================
+async function startVoiceRegister() {
+    startBtn.disabled = true;
+    setHeard("");
+
+    // Unlock TTS
+    if (!ttsUnlocked) {
+        const unlock = new SpeechSynthesisUtterance("");
+        unlock.volume = 0;
+        window.speechSynthesis.speak(unlock);
+        ttsUnlocked = true;
+        await delay(300);
+    }
+    window.speechSynthesis.getVoices();
+    await delay(500);
+
+    // ---------- STEP 1: USERNAME ----------
+    let username = null;
+    for (let i = 0; i < 3; i++) {
+        setStatus("🔊 Please listen for the prompt…");
+        await speak("Please choose a username. Say a single word, like your first name. For example, John.");
+        setStatus("⏳ Preparing to listen…");
+        await delay(900);  // Reduced from 1200ms - shorter prompt needs less time
+        playListeningBeep();
+        await delay(300);
+        setStatus("🎙️ Listening for username… speak now!");
+        console.log("[username] Starting to listen for username...");
+        const text = await listen();
+        if (!text) {
+            await speak("I did not catch that. Let's try again.");
+            continue;
+        }
+        // Take first word, letters and numbers only
+        const raw = text.trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (raw.length < 2) {
+            await speak("Username must be at least 2 characters. Please try again.");
+            continue;
+        }
+        username = raw;
+        setStatus("Heard username: " + username);
+        await speak("I heard " + username + " as your username. Is that correct? Say yes or no.");
+        await delay(800);  // Confirmation prompt - standard delay
+        playListeningBeep();
+        await delay(300);
+        console.log("[username] Listening for confirmation...");
+        const conf = await listen();
+        if (conf && /\b(no|nah|nope|wrong|incorrect)\b/i.test(conf)) {
+            await speak("Okay, let's try again.");
+            username = null;
+            continue;
+        }
+        await speak("Username confirmed as " + username + ".");
+        break;
+    }
+
+    if (!username) {
+        setStatus("❌ Could not capture username.");
+        await speak("Registration cancelled. Could not get a username.");
+        startBtn.disabled = false;
+        return;
+    }
+
+    // ---------- STEP 2: PASSWORD ----------
+    let password = null;
+    for (let i = 0; i < 3; i++) {
+        const prompt = i === 0
+            ? "Now choose a numeric password. Say your digits slowly. For example, say one two three."
+            : "Please say your password again. Speak each digit clearly.";
+        setStatus("🔊 Please listen for the prompt…");
+        await speak(prompt);
+        setStatus("⏳ Preparing microphone…");
+        await delay(1500);
+        playListeningBeep();
+        await delay(300);
+        setStatus("🎙️ Listening for password… speak now!");
+        console.log("[password] Starting to listen for password input...");
+        const text = await listen();
+        if (!text) {
+            await speak("I did not catch that. Let's try again.");
+            continue;
+        }
+
+        const digits = extractDigits(text);
+        console.log("[password] Raw input:", text, " → Extracted digits:", digits);
+        setHeard("Heard: \"" + text + "\" → digits: " + (digits || "(none)"));
+
+        if (!digits) {
+            await speak("I heard " + text + " but could not find any digits. Please try again.");
+            continue;
+        }
+
+        // Confirm password
+        const spaced = digits.split("").join(" ");
+        await speak("I heard " + spaced + " as your password. Is that correct? Say yes or no.");
+        await delay(900);
+        playListeningBeep();
+        await delay(300);
+        setStatus("🎙️ Say YES or NO…");
+        console.log("[password] Listening for confirmation...");
+        const confirmText = await listen();
+
+        const isYes = confirmText &&
+            /\b(yes|yeah|yep|correct|right|yea|ya|yah|yup|sure|okay|confirmed|confirm)\b/i.test(confirmText.trim());
+        const isNo = confirmText &&
+            /\b(no|nah|nope|wrong|incorrect|bad|redo|again)\b/i.test(confirmText.trim());
+
+        if (isYes || (!isNo && confirmText)) {
+            password = digits;
+            await speak("Password confirmed.");
+            break;
+        } else if (isNo) {
+            await speak("Okay, let's try again.");
+        } else {
+            password = digits;
+            await speak("I'll use the password I heard. Proceeding.");
+            break;
+        }
+    }
+
+    if (!password) {
+        setStatus("❌ Could not capture password.");
+        await speak("Registration cancelled. Could not get a password.");
+        startBtn.disabled = false;
+        return;
+    }
+
+    // ---------- STEP 3: SEND TO SERVER ----------
+    setStatus("🔄 Registering…");
+    try {
+        const resp = await fetch("/voice_register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password })
+        });
+        const data = await resp.json();
+        if (data.success) {
+            setStatus("✅ " + data.message);
+            await speak(data.message + " You can now log in with your username and password.");
+            await delay(1500);
+            window.location.href = data.redirect;
+        } else {
+            setStatus("❌ " + data.message);
+            await speak(data.message);
+            startBtn.disabled = false;
+        }
+    } catch (err) {
+        setStatus("❌ Server error.");
+        await speak("Could not reach the server. Please try again.");
+        startBtn.disabled = false;
+    }
+}
+
+// ===================== AUTO-START ON USER INTERACTION =====================
+let regStarted = false;
+
+function triggerStart() {
+    if (regStarted) return;
+    regStarted = true;
+    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+    setStatus("⏳ Starting voice registration…");
+    setTimeout(() => { startVoiceRegister(); }, 300);
+}
+
+window.addEventListener('load', () => {
+    startBtn.addEventListener("click", triggerStart);
+    document.addEventListener("keydown", triggerStart, { once: true });
+    setStatus("👆 Click the button or press any key to start registration");
+});
+</script>
+</body>
+</html>

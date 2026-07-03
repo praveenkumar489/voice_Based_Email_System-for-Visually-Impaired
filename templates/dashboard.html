@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Voice Email System</title>
+    <style>
+        * { box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+            padding: 40px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 32px;
+            color: #333;
+        }
+        
+        .header p {
+            margin: 10px 0 0 0;
+            color: #666;
+            font-size: 16px;
+        }
+        
+        .welcome-section {
+            background: #f5f5f5;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .username {
+            font-size: 24px;
+            font-weight: 600;
+            color: #667eea;
+            margin: 0;
+        }
+        
+        .welcome-text {
+            color: #666;
+            margin: 10px 0 0 0;
+            font-size: 15px;
+        }
+        
+        .button-section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .btn {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 999px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+            border: 2px solid #ddd;
+        }
+        
+        .btn-secondary:hover {
+            background: #e8e8e8;
+            transform: translateY(-2px);
+        }
+        
+        .btn-logout {
+            background: #f44336;
+            color: white;
+        }
+        
+        .btn-logout:hover {
+            background: #d32f2f;
+            transform: translateY(-2px);
+        }
+        
+        .info-section {
+            background: #e8f5e9;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border-left: 4px solid #4caf50;
+        }
+        
+        .info-section h3 {
+            margin: 0 0 8px 0;
+            color: #2e7d32;
+            font-size: 14px;
+        }
+        
+        .info-section p {
+            margin: 0;
+            color: #558b2f;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        
+        .divider {
+            height: 1px;
+            background: #ddd;
+            margin: 25px 0;
+        }
+        
+        .footer {
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎤 Voice Email System</h1>
+            <p>Dashboard</p>
+        </div>
+        
+        <div class="welcome-section">
+            <h2 class="username">{{ username }}</h2>
+            <p class="welcome-text">Welcome to your dashboard!</p>
+        </div>
+        
+        <div class="info-section">
+            <h3>✓ LOGIN SUCCESSFUL</h3>
+            <p>You have successfully logged in with your username and password. You can now access your account.</p>
+        </div>
+        
+        <div class="button-section">
+            <button class="btn btn-logout" onclick="logout()">
+                🚪 Logout
+            </button>
+        </div>
+        
+        <div class="divider"></div>
+        
+        <div class="footer">
+            <p>Voice Email System • Secure Dashboard</p>
+            <p>© 2024 All rights reserved</p>
+        </div>
+    </div>
+    
+    <script>
+        function logout() {
+            if (confirm("Are you sure you want to logout?")) {
+                window.location.href = "/logout";
+            }
+        }
+    </script>
+</body>
+</html>

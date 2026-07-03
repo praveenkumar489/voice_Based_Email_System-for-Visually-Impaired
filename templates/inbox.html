@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Inbox - Voice Email</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&display=swap">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Google Sans', 'Segoe UI', Arial, sans-serif; background: #f6f8fc; }
+
+        /* ===== TOP BAR ===== */
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 16px; background: #fff; border-bottom: 1px solid #e0e0e0;
+            position: sticky; top: 0; z-index: 100;
+        }
+        .topbar-left { display: flex; align-items: center; gap: 16px; }
+        .topbar-left .logo { font-size: 22px; font-weight: 600; color: #202124; }
+        .topbar-left .logo span { color: #5f6368; font-weight: 400; font-size: 14px; margin-left: 4px; }
+        .search-box { flex: 1; max-width: 600px; margin: 0 24px; }
+        .search-box input {
+            width: 100%; padding: 10px 16px; border-radius: 24px;
+            border: 1px solid #dfe1e5; background: #eaf1fb; font-size: 14px;
+            outline: none; transition: background .2s;
+        }
+        .search-box input:focus { background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.1); }
+        .topbar-right { display: flex; align-items: center; gap: 12px; }
+        .topbar-right .email-badge {
+            background: #e8f0fe; color: #1a73e8; padding: 4px 14px;
+            border-radius: 16px; font-size: 13px; font-weight: 500;
+        }
+        .topbar-right a { color: #d93025; text-decoration: none; font-size: 13px; font-weight: 500; }
+
+        /* ===== LAYOUT ===== */
+        .main { display: flex; height: calc(100vh - 52px); }
+
+        /* ===== SIDEBAR ===== */
+        .sidebar {
+            width: 240px; padding: 12px; background: #fff;
+            border-right: 1px solid #e0e0e0; overflow-y: auto;
+        }
+        .compose-btn {
+            display: flex; align-items: center; gap: 10px;
+            padding: 14px 24px; margin-bottom: 16px;
+            background: #c2e7ff; border: none; border-radius: 16px;
+            font-size: 14px; font-weight: 500; cursor: pointer;
+            transition: box-shadow .2s; width: 100%;
+        }
+        .compose-btn:hover { box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+        .sidebar ul { list-style: none; }
+        .sidebar li {
+            padding: 8px 16px; border-radius: 20px; cursor: pointer;
+            font-size: 14px; color: #202124; margin-bottom: 2px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .sidebar li:hover { background: #eaf1fb; }
+        .sidebar li.active { background: #d3e3fd; font-weight: 500; }
+        .sidebar .count { font-size: 12px; color: #5f6368; }
+
+        /* ===== CONTENT AREA ===== */
+        .content { flex: 1; overflow-y: auto; padding: 0; }
+
+        /* Tabs */
+        .tabs {
+            display: flex; gap: 0; border-bottom: 1px solid #e0e0e0;
+            background: #fff; padding: 0 16px; position: sticky; top: 0;
+        }
+        .tabs .tab {
+            padding: 12px 24px; cursor: pointer; font-size: 13px;
+            font-weight: 500; color: #5f6368; border-bottom: 3px solid transparent;
+            transition: all .2s;
+        }
+        .tabs .tab:hover { background: #f1f3f4; }
+        .tabs .tab.active { color: #1a73e8; border-bottom-color: #1a73e8; }
+
+        /* Email list */
+        .email-list { background: #fff; }
+        .email-row {
+            display: flex; align-items: center; padding: 8px 16px;
+            border-bottom: 1px solid #f1f3f4; cursor: pointer;
+            transition: background .15s; font-size: 14px;
+        }
+        .email-row:hover { background: #f6f8fc; box-shadow: inset 0 -1px 0 #e0e0e0; }
+        .email-row.unread { background: #edf2fc; }
+        .email-row.unread .sender { font-weight: 600; }
+        .email-row.unread .subject-text { font-weight: 600; }
+        .email-row .star { width: 32px; color: #dadce0; cursor: pointer; font-size: 18px; }
+        .email-row .sender { width: 200px; min-width: 140px; overflow: hidden;
+                             text-overflow: ellipsis; white-space: nowrap; color: #202124; }
+        .email-row .subject-col { flex: 1; overflow: hidden; }
+        .email-row .subject-text { color: #202124; }
+        .email-row .snippet { color: #5f6368; font-size: 13px; margin-left: 4px; }
+        .email-row .date { width: 80px; text-align: right; color: #5f6368; font-size: 12px; }
+
+        /* Loading */
+        .loading { text-align: center; padding: 40px; color: #5f6368; font-size: 15px; }
+        .loading .spinner { display: inline-block; width: 24px; height: 24px;
+                            border: 3px solid #e0e0e0; border-top-color: #1a73e8;
+                            border-radius: 50%; animation: spin .8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Email Detail Panel */
+        .email-detail {
+            display: none; padding: 24px; background: #fff; max-width: 800px; margin: auto;
+        }
+        .email-detail.visible { display: block; }
+        .detail-header { margin-bottom: 16px; }
+        .detail-subject { font-size: 22px; font-weight: 400; color: #202124; margin-bottom: 12px; }
+        .detail-meta { font-size: 13px; color: #5f6368; margin-bottom: 8px; }
+        .detail-meta strong { color: #202124; }
+        .detail-body { font-size: 14px; line-height: 1.6; color: #202124;
+                       padding: 16px 0; border-top: 1px solid #e0e0e0; white-space: pre-wrap; }
+        .back-btn { background: none; border: 1px solid #dadce0; padding: 8px 16px;
+                    border-radius: 6px; cursor: pointer; font-size: 13px; margin-bottom: 16px; }
+        .back-btn:hover { background: #f1f3f4; }
+
+        /* ===== COMPOSE MODAL ===== */
+        .compose-overlay {
+            display: none; position: fixed; bottom: 0; right: 24px;
+            width: 520px; background: #fff; border-radius: 12px 12px 0 0;
+            box-shadow: 0 -2px 16px rgba(0,0,0,.2); z-index: 200;
+        }
+        .compose-overlay.visible { display: block; }
+        .compose-header {
+            background: #404040; color: #fff; padding: 10px 16px;
+            border-radius: 12px 12px 0 0; display: flex;
+            justify-content: space-between; align-items: center; font-size: 14px;
+        }
+        .compose-header .close-btn { background: none; border: none; color: #fff;
+                                      font-size: 18px; cursor: pointer; }
+        .compose-body { padding: 12px 16px; }
+        .compose-body input, .compose-body textarea {
+            width: 100%; border: none; border-bottom: 1px solid #e0e0e0;
+            padding: 10px 0; font-size: 14px; outline: none; font-family: inherit;
+        }
+        .compose-body textarea { border-bottom: none; height: 200px; resize: none; }
+        .compose-footer { padding: 8px 16px; display: flex; gap: 8px; align-items: center; }
+        .send-btn {
+            background: #0b57d0; color: #fff; border: none; padding: 10px 24px;
+            border-radius: 20px; font-size: 14px; cursor: pointer; font-weight: 500;
+        }
+        .send-btn:hover { background: #0842a0; }
+        .voice-btn {
+            background: #e8f0fe; color: #1a73e8; border: none; padding: 8px 14px;
+            border-radius: 20px; font-size: 13px; cursor: pointer; font-weight: 500;
+        }
+        .voice-btn:hover { background: #d3e3fd; }
+        .voice-btn.recording { background: #fce8e6; color: #d93025; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.6} }
+        .compose-status { font-size: 12px; color: #5f6368; margin-left: 8px; }
+
+        /* ===== VOICE STATUS BAR ===== */
+        .voice-bar {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: #e8f0fe; padding: 10px 24px; text-align: center;
+            font-size: 13px; color: #1a73e8; font-weight: 500; z-index: 50;
+            display: flex; align-items: center; justify-content: center; gap: 12px;
+            transition: background .3s;
+        }
+        .voice-bar.listening { background: #d3e3fd; }
+        .voice-bar.speaking  { background: #fef7e0; color: #b06000; }
+        .voice-bar .mic-icon { font-size: 20px; }
+        .voice-bar .mic-icon.active { animation: pulse 1s infinite; }
+        .voice-bar .pause-btn {
+            background: none; border: 1px solid #1a73e8; color: #1a73e8;
+            padding: 4px 14px; border-radius: 16px; font-size: 12px;
+            cursor: pointer; font-weight: 500; margin-left: 12px;
+        }
+        .voice-bar .pause-btn:hover { background: #d3e3fd; }
+    </style>
+</head>
+<body>
+
+<!-- ===== TOP BAR ===== -->
+<div class="topbar">
+    <div class="topbar-left">
+        <div class="logo">📧 Voice Mail <span>| Gmail</span></div>
+    </div>
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search mail..." onkeyup="handleSearch(event)">
+    </div>
+    <div class="topbar-right">
+        <span class="email-badge" title="Connected Gmail account">{{ gmail_email }}</span>
+        <a href="/disconnect_gmail" style="color:#1a73e8; font-size:13px; font-weight:500; margin-right:4px;"
+           onclick="return confirm('Switch to a different Gmail account?')">Change Gmail</a>
+        <a href="/logout">Logout</a>
+    </div>
+</div>
+
+<!-- ===== MAIN LAYOUT ===== -->
+<div class="main">
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <button class="compose-btn" onclick="openCompose()">
+            ✏️ Compose
+        </button>
+        <ul id="folderList">
+            <li class="active" data-folder="INBOX" onclick="selectFolder(this)">
+                📥 Inbox <span class="count" id="inboxCount"></span>
+            </li>
+            <li data-folder="STARRED" onclick="selectFolder(this)">⭐ Starred</li>
+            <li data-folder="SENT" onclick="selectFolder(this)">📤 Sent</li>
+            <li data-folder="DRAFT" onclick="selectFolder(this)">📝 Drafts</li>
+            <li data-folder="SPAM" onclick="selectFolder(this)">⚠️ Spam</li>
+            <li data-folder="TRASH" onclick="selectFolder(this)">🗑️ Trash</li>
+        </ul>
+        <hr style="margin:16px 0; border:none; border-top:1px solid #e0e0e0;">
+        <div style="text-align:center; font-size:12px; color:#5f6368; padding:8px;">
+            🎤 Voice assistant is always listening.
+            Say a command anytime!
+        </div>
+    </div>
+
+    <!-- Content -->
+    <div class="content" id="contentArea">
+        <!-- Tabs -->
+        <div class="tabs" id="tabBar">
+            <div class="tab active" data-tab="primary" onclick="selectTab(this)">📨 Primary</div>
+            <div class="tab" data-tab="promotions" onclick="selectTab(this)">🏷️ Promotions</div>
+            <div class="tab" data-tab="social" onclick="selectTab(this)">👥 Social</div>
+        </div>
+
+        <!-- Email list -->
+        <div id="emailList" class="email-list">
+            <div class="loading"><div class="spinner"></div><br>Loading emails...</div>
+        </div>
+
+        <!-- Email detail (hidden by default) -->
+        <div id="emailDetail" class="email-detail"></div>
+    </div>
+</div>
+
+<!-- ===== COMPOSE MODAL ===== -->
+<div class="compose-overlay" id="composeModal">
+    <div class="compose-header">
+        <span>New Message</span>
+        <button class="close-btn" onclick="closeCompose()">✕</button>
+    </div>
+    <div class="compose-body">
+        <input type="email" id="composeTo" placeholder="To">
+        <input type="text" id="composeSubject" placeholder="Subject">
+        <textarea id="composeBody" placeholder="Write your message..."></textarea>
+    </div>
+    <div class="compose-footer">
+        <button class="send-btn" onclick="sendEmail()">Send</button>
+        <button class="voice-btn" id="voiceToBtn" onclick="voiceFill('to')">🎤 To</button>
+        <button class="voice-btn" id="voiceSubjectBtn" onclick="voiceFill('subject')">🎤 Subject</button>
+        <button class="voice-btn" id="voiceBodyBtn" onclick="voiceFill('body')">🎤 Message</button>
+        <span class="compose-status" id="composeStatus"></span>
+    </div>
+</div>
+
+<!-- ===== VOICE STATUS BAR (always visible) ===== -->
+<div class="voice-bar" id="voiceBar">
+    <span class="mic-icon" id="micIcon">🎤</span>
+    <span id="voiceBarText">👆 Click anywhere or press any key to start voice assistant</span>
+    <button class="pause-btn" id="pauseBtn" onclick="toggleVoiceAssistant()">Pause</button>
+</div>
+
+<script>
+// ===================== STATE =====================
+let currentFolder = "INBOX";
+let emails = [];
+
+// ===================== HELPERS =====================
+function speak(text) {
+    return new Promise(resolve => {
+        if (!('speechSynthesis' in window)) { resolve(); return; }
+        window.speechSynthesis.cancel();
+
+        // Chrome bug workaround: after cancel(), a small delay is needed
+        setTimeout(() => {
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = "en-US"; u.rate = 1.0;
+
+            // Safety timeout: if onend never fires, resolve after estimated duration
+            const estimatedMs = Math.max(3000, text.length * 90);
+            let done = false;
+            const finish = () => { if (!done) { done = true; resolve(); } };
+            const safetyTimer = setTimeout(() => {
+                console.warn("TTS safety timeout for:", text);
+                finish();
+            }, estimatedMs);
+
+            u.onend = () => { clearTimeout(safetyTimer); finish(); };
+            u.onerror = (e) => { clearTimeout(safetyTimer); console.warn("TTS error:", e); finish(); };
+
+            window.speechSynthesis.speak(u);
+
+            // Chrome sometimes pauses speech synthesis in background — resume it
+            const keepAlive = setInterval(() => {
+                if (done) { clearInterval(keepAlive); return; }
+                if (window.speechSynthesis.paused) {
+                    window.speechSynthesis.resume();
+                }
+            }, 200);
+        }, 150);
+    });
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function listen(lang = "en-US") {
+    return new Promise(resolve => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { resolve(null); return; }
+        const rec = new SR();
+        rec.lang = lang; rec.interimResults = true; rec.continuous = false;
+        let finalText = null, lastInterim = "", settled = false;
+
+        const voiceBarText = document.getElementById("voiceBarText");
+        const micIcon = document.getElementById("micIcon");
+        setVoiceBarState("listening");
+        micIcon.classList.add("active");
+        voiceBarText.textContent = "🟢 Listening... speak now!";
+
+        rec.onresult = e => {
+            let interim = "";
+            for (let i = e.resultIndex; i < e.results.length; i++) {
+                const t = e.results[i][0].transcript;
+                if (e.results[i].isFinal) finalText = t;
+                else interim += t;
+            }
+            if (interim) { lastInterim = interim; voiceBarText.textContent = "Hearing: " + interim; }
+            if (finalText) voiceBarText.textContent = "Heard: " + finalText;
+        };
+        rec.onend = () => {
+            micIcon.classList.remove("active");
+            if (!settled) { settled = true; resolve(finalText || lastInterim || null); }
+        };
+        rec.onerror = () => {
+            micIcon.classList.remove("active");
+            if (!settled) { settled = true; resolve(finalText || lastInterim || null); }
+        };
+        setTimeout(() => { try { rec.stop(); } catch(e){} }, 15000);
+        rec.start();
+    });
+}
+
+function formatDate(dateStr) {
+    if (!dateStr) return "";
+    try {
+        const d = new Date(dateStr);
+        const now = new Date();
+        if (d.toDateString() === now.toDateString()) {
+            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+        return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    } catch (e) { return dateStr.substring(0, 10); }
+}
+
+function extractName(from) {
+    const match = from.match(/^"?([^"<]+)"?\s*</);
+    return match ? match[1].trim() : from.split("@")[0];
+}
+
+// ===================== FETCH EMAILS =====================
+async function loadEmails(folder) {
+    currentFolder = folder;
+    const listDiv = document.getElementById("emailList");
+    const detailDiv = document.getElementById("emailDetail");
+    detailDiv.className = "email-detail";
+    listDiv.innerHTML = '<div class="loading"><div class="spinner"></div><br>Loading emails...</div>';
+    document.getElementById("tabBar").style.display = (folder === "INBOX") ? "flex" : "none";
+
+    try {
+        const resp = await fetch(`/api/emails?folder=${encodeURIComponent(folder)}&max_results=25`);
+        
+        // Check for authentication errors
+        if (resp.status === 401) {
+            listDiv.innerHTML = `<div class="loading">🔄 Reconnecting your Gmail account...<br><br>Please wait.</div>`;
+            await speak("Your Gmail connection needs to be refreshed. Reconnecting now.");
+            setTimeout(() => { window.location.href = "/generate_gmail_token"; }, 1200);
+            return;
+        }
+        
+        const data = await resp.json();
+        if (data.error) { 
+            listDiv.innerHTML = `<div class="loading">❌ ${data.error}</div>`; 
+            return; 
+        }
+
+        emails = data.emails || [];
+        if (emails.length === 0) {
+            listDiv.innerHTML = '<div class="loading">📭 No emails in this folder.</div>';
+            return;
+        }
+
+        listDiv.innerHTML = emails.map(e => `
+            <div class="email-row ${e.unread ? 'unread' : ''}" onclick="openEmail('${e.id}')">
+                <div class="star">☆</div>
+                <div class="sender">${escapeHtml(extractName(e.from))}</div>
+                <div class="subject-col">
+                    <span class="subject-text">${escapeHtml(e.subject)}</span>
+                    <span class="snippet"> — ${escapeHtml(e.snippet)}</span>
+                </div>
+                <div class="date">${formatDate(e.date)}</div>
+            </div>
+        `).join("");
+
+        // Update inbox count
+        const unread = emails.filter(e => e.unread).length;
+        document.getElementById("inboxCount").textContent = unread > 0 ? unread : "";
+    } catch (err) {
+        listDiv.innerHTML = `<div class="loading">❌ Failed to load emails: ${err.message}</div>`;
+    }
+}
+
+function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// ===================== OPEN EMAIL =====================
+async function openEmail(msgId) {
+    const listDiv = document.getElementById("emailList");
+    const detailDiv = document.getElementById("emailDetail");
+    document.getElementById("tabBar").style.display = "none";
+
+    detailDiv.innerHTML = '<div class="loading"><div class="spinner"></div><br>Loading...</div>';
+    detailDiv.className = "email-detail visible";
+    listDiv.style.display = "none";
+
+    try {
+        const resp = await fetch(`/api/email/${msgId}`);
+        
+        // Check for authentication errors
+        if (resp.status === 401) {
+            detailDiv.innerHTML = `<p style="text-align:center; padding:40px; color:#d93025;">🔄 Reconnecting your Gmail account...<br><br>Please wait.</p>`;
+            await speak("Your Gmail connection needs to be refreshed. Reconnecting now.");
+            setTimeout(() => { window.location.href = "/generate_gmail_token"; }, 1200);
+            return;
+        }
+        
+        const d = await resp.json();
+        if (d.error) { detailDiv.innerHTML = `<p>Error: ${d.error}</p>`; return; }
+
+        detailDiv.innerHTML = `
+            <button class="back-btn" onclick="backToList()">← Back to ${currentFolder}</button>
+            <div class="detail-header">
+                <div class="detail-subject">${escapeHtml(d.Subject || '(no subject)')}</div>
+                <div class="detail-meta"><strong>${escapeHtml(d.From || '')}</strong></div>
+                <div class="detail-meta">To: ${escapeHtml(d.To || '')}</div>
+                <div class="detail-meta">${escapeHtml(d.Date || '')}</div>
+            </div>
+            <div class="detail-body">${d.body || '<em>(empty)</em>'}</div>
+        `;
+
+        // Voice: read the email aloud
+        await speak(`Email from ${extractName(d.From || '')}. Subject: ${d.Subject || 'no subject'}. ${d.snippet || ''}`);
+    } catch (err) {
+        detailDiv.innerHTML = `<p>Error loading email.</p>`;
+    }
+}
+
+function backToList() {
+    document.getElementById("emailList").style.display = "block";
+    document.getElementById("emailDetail").className = "email-detail";
+    document.getElementById("tabBar").style.display = (currentFolder === "INBOX") ? "flex" : "none";
+}
+
+// ===================== SIDEBAR FOLDER =====================
+function selectFolder(el) {
+    document.querySelectorAll(".sidebar li").forEach(li => li.classList.remove("active"));
+    el.classList.add("active");
+    loadEmails(el.dataset.folder);
+}
+
+function selectTab(el) {
+    document.querySelectorAll(".tabs .tab").forEach(t => t.classList.remove("active"));
+    el.classList.add("active");
+    // Could filter by category in future; for now just reload inbox
+}
+
+function handleSearch(e) {
+    if (e.key === "Enter") {
+        const q = document.getElementById("searchInput").value.trim();
+        // Future: implement Gmail search via API
+        speak("Search feature coming soon.");
+    }
+}
+
+// ===================== COMPOSE =====================
+function openCompose() {
+    document.getElementById("composeModal").classList.add("visible");
+    document.getElementById("composeTo").value = "";
+    document.getElementById("composeSubject").value = "";
+    document.getElementById("composeBody").value = "";
+    document.getElementById("composeStatus").textContent = "";
+}
+
+function closeCompose() {
+    document.getElementById("composeModal").classList.remove("visible");
+}
+
+async function sendEmail() {
+    const to = document.getElementById("composeTo").value.trim();
+    const subject = document.getElementById("composeSubject").value.trim();
+    const body = document.getElementById("composeBody").value.trim();
+    const status = document.getElementById("composeStatus");
+
+    if (!to) { status.textContent = "❌ Recipient required!"; await speak("Please enter a recipient email address."); return; }
+
+    // Quick client-side validation
+    if (!to.includes("@") || !to.includes(".")) {
+        status.textContent = "❌ Invalid email: " + to;
+        await speak("The email address " + to + " looks invalid. It must have an at sign and a domain.");
+        return;
+    }
+
+    console.log("Sending email to:", to, "subject:", subject);
+    status.textContent = "📤 Sending to " + to + "...";
+    try {
+        const resp = await fetch("/api/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ to, subject, body })
+        });
+        
+        // Check for authentication errors
+        if (resp.status === 401) {
+            status.textContent = "🔄 Reconnecting Gmail...";
+            await speak("Your Gmail connection needs to be refreshed. Reconnecting now.");
+            setTimeout(() => { window.location.href = "/generate_gmail_token"; }, 1200);
+            return;
+        }
+        
+        const data = await resp.json();
+        if (data.success) {
+            status.textContent = "✅ Sent!";
+            await speak("Email sent successfully.");
+            setTimeout(closeCompose, 1500);
+        } else {
+            status.textContent = "❌ " + (data.error || "Failed to send.");
+        }
+    } catch (err) {
+        status.textContent = "❌ Network error.";
+    }
+}
+
+// ===================== EMAIL ADDRESS NORMALIZATION =====================
+function normalizeSpokenEmail(rawText) {
+    if (!rawText) return "";
+    let email = rawText.toLowerCase().trim();
+
+    // ---- Step 1: Replace multi-word "@" phrases (longest first) ----
+    email = email
+        .replace(/\bat the rate of\b/gi, "@")
+        .replace(/\bat the rate\b/gi, "@")
+        .replace(/\badd the rate of\b/gi, "@")
+        .replace(/\badd the rate\b/gi, "@")
+        .replace(/\band the rate\b/gi, "@")
+        .replace(/\bat rate\b/gi, "@")
+        .replace(/\bat sign\b/gi, "@")
+        .replace(/\bat symbol\b/gi, "@")
+        .replace(/\bad sign\b/gi, "@")
+        .replace(/\bad symbol\b/gi, "@")
+        .replace(/\badd sign\b/gi, "@")
+        .replace(/\badd symbol\b/gi, "@");
+
+    // ---- Step 2: Replace single-word "at" → "@" ----
+    // Only if we don't already have an "@" from the multi-word replacements
+    if (!email.includes("@")) {
+        email = email.replace(/\bat\b/g, "@");
+    }
+    // If still no "@", try common misheard alternatives
+    if (!email.includes("@")) {
+        email = email.replace(/\badd\b/g, "@");
+    }
+    if (!email.includes("@")) {
+        email = email.replace(/\bad\b/g, "@");
+    }
+
+    // ---- Step 3: Replace "dot" / "point" / "period" / "full stop" → "." ----
+    email = email
+        .replace(/\bfull stop\b/g, ".")
+        .replace(/\bdot\b/g, ".")
+        .replace(/\bpoint\b/g, ".")
+        .replace(/\bperiod\b/g, ".");
+
+    // ---- Step 4: Common domain fixes ----
+    // Handle cases like "g mail" → "gmail" (speech often splits this)
+    email = email
+        .replace(/g\s+mail/g, "gmail")
+        .replace(/hot\s+mail/g, "hotmail")
+        .replace(/out\s+look/g, "outlook")
+        .replace(/ya\s+hoo/g, "yahoo")
+        .replace(/\brediff\s*mail/g, "rediffmail");
+
+    // ---- Step 5: Number words → digits ----
+    email = email
+        .replace(/\bzero\b/g, "0").replace(/\boh\b/g, "0")
+        .replace(/\bone\b/g, "1").replace(/\bwon\b/g, "1")
+        .replace(/\btwo\b/g, "2").replace(/\btoo\b/g, "2").replace(/\bto\b/g, "2")
+        .replace(/\bthree\b/g, "3").replace(/\btree\b/g, "3")
+        .replace(/\bfour\b/g, "4").replace(/\bfor\b/g, "4")
+        .replace(/\bfive\b/g, "5")
+        .replace(/\bsix\b/g, "6")
+        .replace(/\bseven\b/g, "7")
+        .replace(/\beight\b/g, "8").replace(/\bate\b/g, "8")
+        .replace(/\bnine\b/g, "9");
+
+    // ---- Step 6: Remove ALL spaces ----
+    email = email.replace(/\s+/g, "");
+
+    // ---- Step 7: Fallback — if still no "@", insert before common domains ----
+    if (!email.includes("@")) {
+        const domainPatterns = [
+            "gmail.com", "yahoo.com", "outlook.com", "hotmail.com",
+            "rediffmail.com", "protonmail.com", "icloud.com", "aol.com",
+            "mail.com", "live.com", "ymail.com", "zoho.com",
+            "gmail", "yahoo", "outlook", "hotmail"
+        ];
+        for (const domain of domainPatterns) {
+            const idx = email.indexOf(domain);
+            if (idx > 0) {
+                email = email.substring(0, idx) + "@" + email.substring(idx);
+                break;
+            }
+        }
+    }
+
+    // ---- Step 8: Clean up stray punctuation around @ ----
+    email = email.replace(/\.@/g, "@").replace(/@\./g, "@");
+
+    // Remove any duplicate @ signs (keep only the first)
+    const firstAt = email.indexOf("@");
+    if (firstAt !== -1) {
+        email = email.substring(0, firstAt + 1) + email.substring(firstAt + 1).replace(/@/g, "");
+    }
+
+    console.log("normalizeSpokenEmail:", rawText, "→", email);
+    return email;
+}
+
+// ===================== VOICE FILL COMPOSE FIELDS =====================
+async function voiceFill(field) {
+    const btnId = field === 'to' ? 'voiceToBtn' : field === 'subject' ? 'voiceSubjectBtn' : 'voiceBodyBtn';
+    const btn = document.getElementById(btnId);
+    btn.classList.add("recording");
+
+    let prompt;
+    if (field === 'to') prompt = "Say the recipient email address. For example, name at gmail dot com.";
+    else if (field === 'subject') prompt = "Say the email subject.";
+    else prompt = "Say the email message.";
+
+    await delay(300);  // small delay before speaking
+    await speak(prompt);
+    await delay(800);  // extra delay to ensure TTS is fully done before listening
+
+    const text = await listen();
+    btn.classList.remove("recording");
+
+    if (!text) { await speak("I didn't catch that."); return; }
+
+    if (field === 'to') {
+        const email = normalizeSpokenEmail(text);
+
+        document.getElementById("composeTo").value = email;
+        console.log("Voice email parsed:", text, "→", email);
+
+        // Speak back & confirm
+        const spelled = email.replace(/@/g, " at ").replace(/\./g, " dot ");
+        await speak("Recipient set to " + spelled + ". Is that correct? Say yes or no.");
+        await delay(400);
+        const confirm = await listen();
+        const isNo = confirm && /\b(no|nah|nope|wrong|incorrect)\b/i.test(confirm);
+        if (isNo) {
+            document.getElementById("composeTo").value = "";
+            await speak("Cleared. Please type the email address manually or try again.");
+        } else {
+            await speak("Recipient confirmed.");
+        }
+    } else if (field === 'subject') {
+        document.getElementById("composeSubject").value = text;
+        await speak("Subject set.");
+    } else {
+        document.getElementById("composeBody").value = text;
+        await speak("Message captured.");
+    }
+}
+
+// ===================== VOICE ASSISTANT — CONTINUOUS LOOP =====================
+let voiceAssistantActive = true;
+let voiceAssistantBusy = false;  // true when processing a command
+
+function setVoiceBarState(state) {
+    const bar = document.getElementById("voiceBar");
+    bar.classList.remove("listening", "speaking");
+    if (state) bar.classList.add(state);
+}
+
+function toggleVoiceAssistant() {
+    voiceAssistantActive = !voiceAssistantActive;
+    const btn = document.getElementById("pauseBtn");
+    const text = document.getElementById("voiceBarText");
+    if (voiceAssistantActive) {
+        btn.textContent = "Pause";
+        text.textContent = "Voice assistant resumed. Say a command!";
+        // Restart the loop
+        if (!voiceAssistantBusy) voiceAssistantLoop();
+    } else {
+        btn.textContent = "Resume";
+        text.textContent = "⏸ Voice assistant paused. Click Resume to continue.";
+        setVoiceBarState("");
+    }
+}
+
+async function voiceAssistantLoop() {
+    // Wait for emails to load
+    await delay(1500);
+
+    // Welcome message on first load
+    setVoiceBarState("speaking");
+    document.getElementById("voiceBarText").textContent = "🔊 Speaking...";
+    await speak("Welcome to your Voice Email inbox. You can say compose, read, inbox, sent, drafts, change gmail, or logout. Say help for all commands.");
+    await delay(600);
+
+    // Continuous loop
+    while (true) {
+        // Check if paused
+        if (!voiceAssistantActive) return;
+
+        // Prompt the user before listening
+        setVoiceBarState("speaking");
+        document.getElementById("voiceBarText").textContent = "🔊 Prompting...";
+        await speak("What would you like to do? Say a command now.");
+        await delay(400);
+
+        // Now listen for a command
+        setVoiceBarState("listening");
+        document.getElementById("voiceBarText").textContent = "🟢 Listening... say a command!";
+        document.getElementById("micIcon").classList.add("active");
+
+        const cmd = await listen("en-US", 8000);
+        document.getElementById("micIcon").classList.remove("active");
+
+        // If nothing heard, tell the user and loop again
+        if (!cmd) {
+            setVoiceBarState("");
+            document.getElementById("voiceBarText").textContent = "Didn't catch that. Will ask again...";
+            await speak("I didn't hear a command. Let me ask again.");
+            await delay(500);
+            continue;
+        }
+
+        // Process the command
+        voiceAssistantBusy = true;
+        await processVoiceCommand(cmd);
+        voiceAssistantBusy = false;
+
+        // Pause before next prompt
+        await delay(1000);
+    }
+}
+
+async function processVoiceCommand(cmd) {
+    const c = cmd.toLowerCase().trim();
+    console.log("Voice command:", c);
+    setVoiceBarState("speaking");
+    document.getElementById("voiceBarText").textContent = "Processing: " + cmd;
+
+    if (/compose|write|new|create|send email|send a mail|send mail/i.test(c)) {
+        openCompose();
+        await speak("Opening compose window. Let's create your email.");
+        await delay(1000);
+        await speak("Now I will ask for the recipient email address.");
+        await delay(500);
+        await voiceFill('to');
+        await delay(500);
+        await speak("Now I will ask for the subject.");
+        await delay(500);
+        await voiceFill('subject');
+        await delay(500);
+        await speak("Now I will ask for the message body.");
+        await delay(500);
+        await voiceFill('body');
+        // Confirm send
+        await speak("Your email is ready. Say send to send it, or cancel.");
+        await delay(500);
+        const confirm = await listen();
+        if (confirm && /send|yes|go/i.test(confirm)) {
+            await sendEmail();
+        } else {
+            await speak("Email saved. You can edit and send it manually.");
+        }
+    } else if (/inbox|primary|home/i.test(c)) {
+        selectFolder(document.querySelector('[data-folder="INBOX"]'));
+        await speak("Showing inbox.");
+    } else if (/sent/i.test(c)) {
+        selectFolder(document.querySelector('[data-folder="SENT"]'));
+        await speak("Showing sent emails.");
+    } else if (/starred|star|important/i.test(c)) {
+        selectFolder(document.querySelector('[data-folder="STARRED"]'));
+        await speak("Showing starred emails.");
+    } else if (/draft/i.test(c)) {
+        selectFolder(document.querySelector('[data-folder="DRAFT"]'));
+        await speak("Showing drafts.");
+    } else if (/spam/i.test(c)) {
+        selectFolder(document.querySelector('[data-folder="SPAM"]'));
+        await speak("Showing spam folder.");
+    } else if (/trash|delete/i.test(c)) {
+        selectFolder(document.querySelector('[data-folder="TRASH"]'));
+        await speak("Showing trash.");
+    } else if (/read|open|first/i.test(c)) {
+        if (emails.length > 0) {
+            await speak("Opening the first email.");
+            await openEmail(emails[0].id);
+        } else {
+            await speak("No emails to read.");
+        }
+    } else if (/second email|email 2|number 2/i.test(c)) {
+        if (emails.length > 1) {
+            await speak("Opening the second email.");
+            await openEmail(emails[1].id);
+        } else {
+            await speak("There is no second email.");
+        }
+    } else if (/third email|email 3|number 3/i.test(c)) {
+        if (emails.length > 2) {
+            await speak("Opening the third email.");
+            await openEmail(emails[2].id);
+        } else {
+            await speak("There is no third email.");
+        }
+    } else if (/back|go back|return/i.test(c)) {
+        backToList();
+        await speak("Going back to email list.");
+    } else if (/refresh|reload/i.test(c)) {
+        await loadEmails(currentFolder);
+        await speak("Emails refreshed.");
+    } else if (/generate token|new token|reconnect gmail|generate gmail token|refresh gmail token/i.test(c)) {
+        await speak("Starting Gmail token generation.");
+        window.location.href = "/generate_gmail_token";
+    } else if (/open official gmail|official gmail|gmail website|open gmail page/i.test(c)) {
+        await speak("Opening official Gmail website in a new tab.");
+        window.open("https://mail.google.com/mail/u/0/#inbox", "_blank", "noopener");
+    } else if (/logout|log out|sign out/i.test(c)) {
+        await speak("Logging out. Goodbye!");
+        window.location.href = "/logout";
+    } else if (/change gmail|switch gmail|change account|switch account|different gmail|reconnect/i.test(c)) {
+        await speak("Disconnecting your current Gmail account. You will be asked to sign in with a different Google account.");
+        await delay(1000);
+        window.location.href = "/disconnect_gmail";
+    } else if (/help|commands|what can/i.test(c)) {
+        await speak("You can say: compose, read, inbox, sent, drafts, starred, spam, trash, refresh, back, change gmail, generate token, open official gmail, or logout.");
+    } else if (/pause|stop|mute|quiet/i.test(c)) {
+        await speak("Pausing voice assistant. Click resume when you need me.");
+        voiceAssistantActive = false;
+        document.getElementById("pauseBtn").textContent = "Resume";
+        document.getElementById("voiceBarText").textContent = "⏸ Voice assistant paused. Click Resume to continue.";
+        setVoiceBarState("");
+    } else {
+        await speak("I didn't understand " + cmd + ". Say help to hear available commands.");
+    }
+}
+
+// Keep the old function as a manual trigger too
+async function voiceCommand() {
+    if (voiceAssistantBusy) return;
+    voiceAssistantBusy = true;
+    await speak("What would you like to do?");
+    await delay(400);
+    const cmd = await listen();
+    if (cmd) await processVoiceCommand(cmd);
+    else await speak("I didn't catch that.");
+    voiceAssistantBusy = false;
+}
+
+// ===================== INIT =====================
+let assistantStarted = false;
+
+function triggerAssistantStart() {
+    if (assistantStarted) return;
+    assistantStarted = true;
+    // Unlock TTS with a silent utterance (Chrome needs user gesture)
+    if ('speechSynthesis' in window) {
+        const unlock = new SpeechSynthesisUtterance("");
+        unlock.volume = 0;
+        window.speechSynthesis.speak(unlock);
+        window.speechSynthesis.getVoices();
+    }
+    document.getElementById("voiceBarText").textContent = "\u23f3 Starting voice assistant...";
+    setTimeout(() => { voiceAssistantLoop(); }, 800);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadEmails("INBOX");
+    // Wait for user interaction to unlock TTS (Chrome autoplay policy)
+    document.addEventListener("click", triggerAssistantStart, { once: true });
+    document.addEventListener("keydown", triggerAssistantStart, { once: true });
+    // Also auto-trigger after a short delay in case the page was navigated to
+    // from login (user already interacted on the login page)
+    setTimeout(() => {
+        triggerAssistantStart();
+    }, 3000);
+});
+</script>
+</body>
+</html>

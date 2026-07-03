@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Voice Based Email System</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 24px;
+      max-width: 720px;
+    }
+
+    #startVoice {
+      margin: 12px 0 8px;
+      padding: 10px 14px;
+      border: 0;
+      background: #1f5eff;
+      color: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    #startVoice:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #status {
+      margin-top: 12px;
+      margin-bottom: 16px;
+      font-weight: bold;
+      color: #0066cc;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Voice Based Email System</h1>
+
+<div id="status">Initializing voice assistant…</div>
+<button id="startVoice" type="button">Click Any Button</button>
+
+<form method="POST" action="/send">
+  <label>To:</label><br>
+  <input type="text" id="to" name="to"><br><br>
+
+  <label>Subject:</label><br>
+  <input type="text" id="subject" name="subject"><br><br>
+
+  <label>Message:</label><br>
+  <textarea id="message" name="message"></textarea><br><br>
+
+  <button type="submit">Send Email</button>
+</form>
+
+<script src="/static/script.js"></script>
+
+</body>
+</html>

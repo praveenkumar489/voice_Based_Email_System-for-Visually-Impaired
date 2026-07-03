@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Email Dashboard - {{ session.user_name }}</title>
+    <style>
+        body { font-family: Arial; padding: 20px; max-width: 800px; margin: auto; }
+        .header { background: #2196F3; color: white; padding: 20px; border-radius: 10px; text-align: center; }
+        .form-group { margin: 20px 0; }
+        input, textarea { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        button { padding: 12px 25px; background: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        .logout { background: #f44336; float: right; }
+        #status { background: #e8f5e8; padding: 15px; border-radius: 5px; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎤 Voice Email Dashboard</h1>
+        <p>Welcome <strong>{{ session.user_name }}</strong> | 
+           <a href="/logout" style="color: white; text-decoration: underline;">Logout</a>
+        </p>
+    </div>
+
+    <form id="emailForm">
+        <div class="form-group">
+            <label>To (Recipient):</label>
+            <input type="email" id="to" name="to" placeholder="Speak: name AT gmail DOT com" required>
+        </div>
+        
+        <div class="form-group">
+            <label>Subject:</label>
+            <input type="text" id="subject" name="subject">
+        </div>
+        
+        <div class="form-group">
+            <label>Message:</label>
+            <textarea id="message" name="message" rows="4"></textarea>
+        </div>
+        
+        <button type="submit">✅ Send Email</button>
+        <button type="button" onclick="speakEmail()">🎤 Speak Recipient</button>
+        <button type="button" onclick="speakSubject()">📝 Speak Subject</button>
+        <button type="button" onclick="speakMessage()">💬 Speak Message</button>
+    </div>
+
+    <div id="status">Ready to send voice emails!</div>
+
+    <script>
+        const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+        recognition.lang = 'en-IN';
+
+        function normalizeSpokenEmail(rawText) {
+            if (!rawText) return "";
+            let email = rawText.toLowerCase().trim();
+            // Multi-word "@" phrases (longest first)
+            email = email
+                .replace(/\bat the rate of\b/gi, "@").replace(/\bat the rate\b/gi, "@")
+                .replace(/\badd the rate of\b/gi, "@").replace(/\badd the rate\b/gi, "@")
+                .replace(/\band the rate\b/gi, "@").replace(/\bat rate\b/gi, "@")
+                .replace(/\bat sign\b/gi, "@").replace(/\bat symbol\b/gi, "@")
+                .replace(/\bad sign\b/gi, "@").replace(/\bad symbol\b/gi, "@")
+                .replace(/\badd sign\b/gi, "@").replace(/\badd symbol\b/gi, "@");
+            if (!email.includes("@")) email = email.replace(/\bat\b/g, "@");
+            if (!email.includes("@")) email = email.replace(/\badd\b/g, "@");
+            if (!email.includes("@")) email = email.replace(/\bad\b/g, "@");
+            // dot / point / period / full stop
+            email = email.replace(/\bfull stop\b/g, ".").replace(/\bdot\b/g, ".")
+                .replace(/\bpoint\b/g, ".").replace(/\bperiod\b/g, ".");
+            // Fix split domain names
+            email = email.replace(/g\s+mail/g, "gmail").replace(/hot\s+mail/g, "hotmail")
+                .replace(/out\s+look/g, "outlook").replace(/ya\s+hoo/g, "yahoo");
+            // Number words
+            email = email.replace(/\bzero\b/g,"0").replace(/\boh\b/g,"0")
+                .replace(/\bone\b/g,"1").replace(/\btwo\b/g,"2").replace(/\btoo\b/g,"2").replace(/\bto\b/g,"2")
+                .replace(/\bthree\b/g,"3").replace(/\bfour\b/g,"4").replace(/\bfive\b/g,"5")
+                .replace(/\bsix\b/g,"6").replace(/\bseven\b/g,"7")
+                .replace(/\beight\b/g,"8").replace(/\bate\b/g,"8").replace(/\bnine\b/g,"9");
+            // Remove spaces
+            email = email.replace(/\s+/g, "");
+            // Fallback: insert @ before known domains
+            if (!email.includes("@")) {
+                for (const d of ["gmail.com","yahoo.com","outlook.com","hotmail.com","gmail","yahoo","outlook","hotmail"]) {
+                    const idx = email.indexOf(d);
+                    if (idx > 0) { email = email.substring(0, idx) + "@" + email.substring(idx); break; }
+                }
+            }
+            email = email.replace(/\.@/g, "@").replace(/@\./g, "@");
+            const firstAt = email.indexOf("@");
+            if (firstAt !== -1) email = email.substring(0, firstAt + 1) + email.substring(firstAt + 1).replace(/@/g, "");
+            return email;
+        }
+
+        function speakEmail() {
+            speak("Say: name AT gmail DOT com");
+            recognition.start();
+            recognition.onresult = (e) => {
+                const raw = e.results[0][0].transcript;
+                const email = normalizeSpokenEmail(raw);
+                console.log("Email normalized:", raw, "→", email);
+                document.getElementById('to').value = email;
+                document.getElementById('status').innerHTML = `✅ Recipient: ${email}`;
+            };
+        }
+
+        function speakSubject() {
+            recognition.start();
+            recognition.onresult = (e) => document.getElementById('subject').value = e.results[0][0].transcript;
+        }
+
+        function speakMessage() {
+            recognition.start();
+            recognition.onresult = (e) => document.getElementById('message').value = e.results[0][0].transcript;
+        }
+
+        document.getElementById('emailForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const res = await fetch('/send', {method: 'POST', body: formData});
+            document.getElementById('status').innerHTML = await res.text();
+        };
+
+        function speak(text) {
+            speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+        }
+    </script>
+</body>
+</html>

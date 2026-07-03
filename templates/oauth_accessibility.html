@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google Authentication - Accessible</title>
+    <style>
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0;
+        }
+        
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #1e88e5 0%, #1565c0 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        
+        h1 {
+            color: #1e88e5;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #1e88e5;
+            padding: 16px;
+            margin-bottom: 20px;
+            text-align: left;
+            border-radius: 4px;
+        }
+        
+        .info-box p {
+            color: #333;
+            line-height: 1.6;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .info-box p:last-child {
+            margin-bottom: 0;
+        }
+        
+        .instructions {
+            background: #f5f5f5;
+            padding: 16px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        
+        .instructions h2 {
+            font-size: 16px;
+            color: #333;
+            margin-bottom: 12px;
+        }
+        
+        .instructions ol {
+            margin-left: 20px;
+            color: #555;
+            line-height: 1.8;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 12px;
+            flex-direction: column;
+        }
+        
+        button {
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-proceed {
+            background: #1e88e5;
+            color: white;
+        }
+        
+        .btn-proceed:hover {
+            background: #1565c0;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(30,136,229,0.4);
+        }
+        
+        .btn-proceed:focus {
+            outline: 2px solid #1e88e5;
+            outline-offset: 2px;
+        }
+        
+        .btn-back {
+            background: #f0f0f0;
+            color: #333;
+            border: 1px solid #ddd;
+        }
+        
+        .btn-back:hover {
+            background: #e8e8e8;
+        }
+        
+        .status {
+            margin-top: 20px;
+            padding: 12px;
+            background: #fff3cd;
+            border-radius: 4px;
+            color: #856404;
+            font-size: 14px;
+            display: none;
+        }
+        
+        .status.active {
+            display: block;
+        }
+        
+        .countdown {
+            font-weight: bold;
+            color: #1e88e5;
+        }
+        
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0,0,0,0);
+            white-space: nowrap;
+            border-width: 0;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🔐 Google Authentication</h1>
+    
+    <div class="info-box">
+        <p><strong>Next Step:</strong> You will be redirected to Google's official login page.</p>
+        <p>This is secure and required to connect your Gmail account.</p>
+    </div>
+    
+    <div class="instructions">
+        <h2>What to do:</h2>
+        <ol>
+            <li>Press <strong>Enter</strong> or <strong>Space</strong> to proceed to Google Login</li>
+            <li>On Google's page, you may see a safety warning - this is normal</li>
+            <li>Press <strong>Tab</strong> to navigate, then <strong>Enter</strong> to click buttons</li>
+            <li>Enter your Gmail credentials when prompted</li>
+            <li>Grant permission when asked</li>
+        </ol>
+    </div>
+    
+    <div class="button-group">
+        <button class="btn-proceed" id="proceedBtn" onclick="proceedToGoogle()">
+            → Proceed to Google Login
+        </button>
+        <button class="btn-back" onclick="goBack()">
+            ← Go Back
+        </button>
+    </div>
+    
+    <div class="status" id="status">
+        <span>Auto-proceeding in <span class="countdown" id="countdown">15</span> seconds... (Press Enter to skip wait)
+    </div>
+    
+    <!-- Screen reader announcements -->
+    <div class="sr-only" id="sr-message" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+    let countdownValue = 15;
+    let countdownInterval = null;
+    let googleAuthUrl = null;
+
+    // Get the OAuth URL from the server on page load
+    window.addEventListener('load', async () => {
+        try {
+            // Fetch the OAuth authorization URL
+            const response = await fetch('/api/oauth_url', {
+                method: 'GET'
+            });
+            const data = await response.json();
+            googleAuthUrl = data.auth_url;
+            
+            // Announce to screen readers
+            announceToScreenReader("Google authentication page loaded. Press Enter or Space to proceed to Google Login. The page will automatically proceed in 15 seconds.");
+            
+            // Start countdown
+            startCountdown();
+            
+            // Show status
+            document.getElementById('status').classList.add('active');
+        } catch (error) {
+            console.error("Error getting OAuth URL:", error);
+            announceToScreenReader("Error preparing Google authentication. Please try again.");
+        }
+    });
+
+    function startCountdown() {
+        countdownValue = 15;
+        document.getElementById('status').classList.add('active');
+        
+        countdownInterval = setInterval(() => {
+            countdownValue--;
+            document.getElementById('countdown').textContent = countdownValue;
+            
+            if (countdownValue <= 0) {
+                clearInterval(countdownInterval);
+                // Auto-proceed after countdown
+                proceedToGoogle();
+            }
+        }, 1000);
+    }
+
+    function proceedToGoogle() {
+        if (countdownInterval) clearInterval(countdownInterval);
+        
+        if (!googleAuthUrl) {
+            announceToScreenReader("Authorization URL not ready. Please try again.");
+            return;
+        }
+        
+        announceToScreenReader("Redirecting to Google Login page...");
+        document.getElementById('status').classList.remove('active');
+        document.getElementById('proceedBtn').disabled = true;
+        
+        // Give screen reader time to announce
+        setTimeout(() => {
+            window.location.href = googleAuthUrl;
+        }, 1000);
+    }
+
+    function goBack() {
+        if (countdownInterval) clearInterval(countdownInterval);
+        announceToScreenReader("Going back to voice email system.");
+        window.history.back();
+    }
+
+    function announceToScreenReader(message) {
+        const srMessage = document.getElementById('sr-message');
+        srMessage.textContent = message;
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            proceedToGoogle();
+        }
+    });
+
+    // Focus the proceed button by default
+    document.addEventListener('load', () => {
+        document.getElementById('proceedBtn').focus();
+    });
+</script>
+</body>
+</html>
